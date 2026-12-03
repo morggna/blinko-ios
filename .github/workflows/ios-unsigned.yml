@@ -67,7 +67,7 @@ jobs:
           test -f "$APP_PATH/Info.plist"
 
           SHORT_SHA="$(git rev-parse --short=7 HEAD)"
-          ARTIFACT_NAME="memo-1.0.0-${SHORT_SHA}-unsigned"
+          ARTIFACT_NAME="blinko-1.0.1-${SHORT_SHA}-unsigned"
           STAGE_DIR="$RUNNER_TEMP/ipa-stage"
           OUT_IPA="$RUNNER_TEMP/${ARTIFACT_NAME}.ipa"
 

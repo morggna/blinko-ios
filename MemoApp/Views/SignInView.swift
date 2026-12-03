@@ -24,7 +24,7 @@ struct SignInView: View {
                         HStack(spacing: 10) {
                             Image(systemName: "note.text")
                                 .font(.system(size: 28, weight: .semibold))
-                            Text("Memo")
+                            Text("Blinko")
                                 .font(.system(size: 32, weight: .bold, design: .rounded))
                         }
                         Text("原生闪念备忘与私人日记 · 连接你的自托管 Blinko")
