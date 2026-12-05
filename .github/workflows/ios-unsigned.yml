@@ -65,6 +65,9 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/Memo"
           test -f "$APP_PATH/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$APP_PATH/Info.plist")" = blinko
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
+          [[ "$BUILD" =~ ^[0-9]+$ && "$BUILD" -gt 2 ]]
 
           SHORT_SHA="$(git rev-parse --short=7 HEAD)"
           ARTIFACT_NAME="blinko-1.0.1-${SHORT_SHA}-unsigned"
@@ -89,3 +92,30 @@ jobs:
           path: ${{ steps.package.outputs.ipa_path }}
           retention-days: 30
           if-no-files-found: error
+
+      - name: Publish signed Blinko
+        env:
+          ZSIGN_PUBLISH_TOKEN: ${{ secrets.ZSIGN_PUBLISH_TOKEN }}
+          IPA_PATH: ${{ steps.package.outputs.ipa_path }}
+        if: ${{ env.ZSIGN_PUBLISH_TOKEN != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          response=$(mktemp "$RUNNER_TEMP/publish.XXXXXXXX")
+          trap 'rm -f -- "$response"' EXIT
+          changelog=$(git log -1 --format=%s)
+          changelog=${changelog//"$ZSIGN_PUBLISH_TOKEN"/[redacted]}
+          printf 'header = "Authorization: Bearer %s"\n' "$ZSIGN_PUBLISH_TOKEN" | \
+            curl --config - -fsS -X POST --max-time 420 \
+              --form "ipa_file=@$IPA_PATH" \
+              --form-string 'bundle_id=net.nouo.memo' \
+              --form-string 'bundle_name=Blinko' \
+              --form-string 'url_scheme=blinko' \
+              --form-string 'source_repo=morggna/blinko-ios' \
+              --form-string "commit_sha=$GITHUB_SHA" \
+              --form-string "changelog=$changelog" \
+              --output "$response" https://sign.nouo.net/api/publish
+          jq -e --arg sha "$GITHUB_SHA" \
+            '.bundle_id == "net.nouo.memo" and .url_scheme == "blinko" and .commit_sha == $sha and .source == "ci" and (.build_number | tonumber > 2)' "$response" >/dev/null
+          echo 'Blinko signed release published.' >> "$GITHUB_STEP_SUMMARY"
